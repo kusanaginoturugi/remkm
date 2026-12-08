@@ -10,6 +10,7 @@
 //   openscad -D 'part="tray"' -o tray.stl remkm-case.scad
 //   openscad -D 'part="lid"'  -o lid.stl  remkm-case.scad
 //   openscad -D 'part="both"' -o both.stl remkm-case.scad   # 2 つを 1 回で刷る
+// フォント: ロゴの Rubik Mono One は fonts/ に同梱（OFL。fonts/RubikMonoOne-OFL.txt）。COM / USB は Noto Sans CJK JP Black。
 // 印刷: tray は底を下、lid は天面を下（書き出した向きのまま）。サポートなし。PLA・0.4 mm ノズル想定。
 
 part = "both";        // "tray" / "lid" / "both"（2 つを並べて 1 回で刷る）/ "assembly"（組んだ状態の確認）
@@ -56,15 +57,19 @@ snap_top = 0.4;       // 返しの上端から出っ張りの上端まで（閉�
 btn_d = 3;            // ボタンを押す穴（つまようじ用）
 btn_wall = 1.2;       // ボタンの穴のトンネルの壁
 btn_gap = 0.5;        // トンネルの下端とボタンのすき間
-label = true;         // 天面に COM / USB を刻む
-label_depth = 1.0;     // 天面を下にして刷るので 1 層目が潰れる。0.6 では埋まった（pole_cap）
-label_size = 6.5;     // 4.5 以下は潰れて読めなかった（pole_cap）
-label_font = "Noto Sans CJK JP:style=Black";  // 線が太いほど溝が残る
-logo = "remkm";       // 天面の右半分（モジュールの上）に刻む。"" で刻まない
-logo_size = 7;
-logo_pos = [44.5, 21]; // モデル座標。ボタンの穴・刻印を避けた空き（x 25〜64, y 13〜29）
+label = true;         // Type-C 側の側面（各口の下）に COM / USB を刻む
+label_depth = 1.0;     // 天面の刻み（ロゴ）の深さ。天面を下にして刷るので 1 層目が潰れる。0.6 では埋まった（pole_cap）
+side_depth = 0.5;     // 側面の刻みの深さ（Type-C 側の壁は usb_wall = 1.2 しかない）
+side_size = 4;        // 側面の文字の大きさ（2 口の中心の間隔が約 12.7 mm なので、これ以上は隣とくっつく）
+label_font = "Noto Sans CJK JP:style=Black";  // 側面の COM / USB。線が太いほど溝が残る
+logo = "remkm";       // 天面に刻む。"" で刻まない（Rubik Mono One は大文字だけなので REMKM になる）
+logo_size = 8;        // 幅は約 47 mm
+logo_font = "Rubik Mono One";   // fonts/ に同梱（OFL）
+logo_y = 21;          // ロゴの中心の y（モデル座標）。x は天面の中央。ボタンの穴（y 約 9）を避ける
 
 $fn = 48;
+
+use <fonts/RubikMonoOne-Regular.ttf>
 
 // ---- 導出値 ----
 L = pcb_l + ant_l;
@@ -119,6 +124,12 @@ module tray() {
         }
         translate([0, 0, in_z0]) linear_extrude(in_z1 - in_z0 + 1) cavity2d();
         usb_holes();
+        // 刻印（Type-C 側から見て読める向き。各口の真下の、口の下端と底の間）
+        if (label)
+            for (p = [[usb_ports[0] + usb_w / 2, "COM"], [usb_ports[1] + usb_w / 2, "USB"]])
+                translate([out_x0 + side_depth, p[0], (out_z0 + z_split) / 2])
+                    rotate([90, 0, -90]) linear_extrude(side_depth + 1)
+                        text(p[1], size = side_size, halign = "center", valign = "center", font = label_font);
     }
     // 基板を下から支える柱（裏面のこの位置に部品がないこと）
     for (x = [10, 45])
@@ -142,16 +153,10 @@ module lid() {
         // ボタンの穴（下のトンネルまで貫通）
         for (b = [rst, boot]) translate([b[0], fy(b[1]), btn_top]) cylinder(d = btn_d, h = out_z1 - btn_top + 1);
         // 刻印（USB 側を左にして読める向き）
-        if (label) {
-            for (p = [[usb_ports[0] + usb_w / 2, "COM"], [usb_ports[1] + usb_w / 2, "USB"]])
-                translate([2, p[0], out_z1 - label_depth])
-                    linear_extrude(label_depth + 1)
-                        text(p[1], size = label_size, halign = "left", valign = "center", font = label_font);
-        }
         if (logo != "")
-            translate([logo_pos[0], logo_pos[1], out_z1 - label_depth])
+            translate([(out_x0 + out_x1) / 2, logo_y, out_z1 - label_depth])
                 linear_extrude(label_depth + 1)
-                    text(logo, size = logo_size, halign = "center", valign = "center", font = label_font);
+                    text(logo, size = logo_size, halign = "center", valign = "center", font = logo_font);
     }
     // ボタンの穴のトンネル（天井からボタンの手前まで。つまようじを導く）
     difference() {
