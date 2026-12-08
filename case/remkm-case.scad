@@ -1,0 +1,168 @@
+// remkm の ESP32-S3 ボード（N16R8・Type-C 2 口）用ケース
+// 下ケース（tray）と蓋（lid）の 2 部品。重ね合わせ（ラップ）ではめる。
+//
+// 座標: 基板の Type-C 側の端を x=0、x はアンテナへ向かって増える。
+//       y は基板の奥の辺（GND・TX・RX… の列）から手前（3V3・3V3・RST… の列）へ増える。
+//       z=0 は基板の下面。
+//       実測は「手前の辺からの距離」なので、y = pcb_w - 実測値 にしている（鏡像にしないため）。
+//
+// 書き出し:
+//   openscad -D 'part="tray"' -o tray.stl remkm-case.scad
+//   openscad -D 'part="lid"'  -o lid.stl  remkm-case.scad
+//   openscad -D 'part="both"' -o both.stl remkm-case.scad   # 2 つを 1 回で刷る
+// 印刷: tray は底を下、lid は天面を下（書き出した向きのまま）。サポートなし。PLA・0.4 mm ノズル想定。
+
+part = "both";        // "tray" / "lid" / "both"（2 つを並べて 1 回で刷る）/ "assembly"（組んだ状態の確認）
+
+// ---- 実測値（mm）----
+pcb_l = 57;           // 基板の長さ（アンテナを除く）
+pcb_w = 28.5;         // 基板の幅
+pcb_t = 1.6;          // 基板の厚み（標準値。測っていない）
+ant_l = 6;            // アンテナが基板からはみ出す長さ
+ant_w = 18;           // アンテナの幅（中央にあるとみなす）
+mod_h = 3.5;          // モジュールの基板上面からの高さ（3 では押さえが当たってモジュール側が浮いた。2026-12-08）
+mod_l = 25.5;         // モジュールの長さ（ESP32-S3-WROOM の公称値。アンテナ込み）
+
+usb_edge = 3.4;       // 基板の長い辺から Type-C の口の端まで（2 口対称とみなす）
+usb_w = 8.94;         // Type-C の口の幅（標準値）
+usb_h = 3.26;         // Type-C の口の高さ（標準値）
+usb_top = 5;          // Type-C の上面（基板の下面から）
+
+below = 13 - usb_top; // 基板の下面からピンの先まで（全高 13 - 5）
+
+led = [21, 12];       // フルカラー LED の中心（Type-C 側の端から, 手前の辺から）
+led_s = 5;            // LED の大きさ
+rst = [33, 19.3];     // RST ボタン（位置は 1 回目の印刷で合っていた）
+boot = [28.2, 19.3];  // BOOT ボタン
+btn_top = pcb_t + 1.5; // ボタンの上面（基板の下面から）。測っていない。トンネルが当たるなら下げる
+
+// ---- 設計値 ----
+clr = 0.3;            // 基板と内壁のすき間
+wall = 2.0;           // 側面の壁（蓋の溝の外に 1 mm 残す）
+usb_wall = 1.2;       // Type-C 側の壁（薄いほどプラグが奥まで入る）
+floor_t = 1.6;        // 底の厚み
+top_t = 1.6;          // 天面の厚み
+head = 0.5;           // Type-C 上面と天井のすき間
+pin_clr = 0.5;        // ピンの先と底のすき間
+usb_clr = 0.4;        // Type-C の口の穴の余裕（片側）
+lip_t = 0.8;          // はめ合いの返し（下ケース側）の厚み
+lip_h = 2;            // 返しの高さ
+lap_c = 0.15;         // はめ合いのすき間（片側）。きつければ増やす
+btn_d = 3;            // ボタンを押す穴（つまようじ用）
+btn_wall = 1.2;       // ボタンの穴のトンネルの壁
+btn_gap = 0.5;        // トンネルの下端とボタンのすき間
+label = true;         // 天面に COM / USB を刻む
+label_depth = 1.0;     // 天面を下にして刷るので 1 層目が潰れる。0.6 では埋まった（pole_cap）
+label_size = 6.5;     // 4.5 以下は潰れて読めなかった（pole_cap）
+label_font = "Noto Sans CJK JP:style=Black";  // 線が太いほど溝が残る
+logo = "remkm";       // 天面の右半分（モジュールの上）に刻む。"" で刻まない
+logo_size = 7;
+logo_pos = [44.5, 21]; // モデル座標。ボタンの穴・刻印を避けた空き（x 25〜64, y 13〜29）
+
+$fn = 48;
+
+// ---- 導出値 ----
+L = pcb_l + ant_l;
+in_x0 = -clr;            in_x1 = L + clr;
+in_y0 = -clr;            in_y1 = pcb_w + clr;
+in_z0 = -(below + pin_clr);
+in_z1 = usb_top + head;
+out_x0 = in_x0 - usb_wall;  out_x1 = in_x1 + wall;
+out_y0 = in_y0 - wall;      out_y1 = in_y1 + wall;
+out_z0 = in_z0 - floor_t;   out_z1 = in_z1 + top_t;
+z_split = usb_top - usb_h - usb_clr;   // 口の穴の下端で分ける
+
+function fy(y) = pcb_w - y;            // 手前の辺からの実測値 → モデルの y
+usb_ports = [usb_edge, pcb_w - usb_edge - usb_w];  // 2 口の y の始まり（モデル座標）
+// usb_ports[0] が奥側 = COM、[1] が手前側 = ネイティブ USB（1 回目の印刷では逆に刻んでいた。2026-12-08）
+
+module rrect(x0, y0, x1, y1, r) {
+    translate([x0, y0]) offset(r = r) offset(delta = -r) square([x1 - x0, y1 - y0]);
+}
+module outer2d() { rrect(out_x0, out_y0, out_x1, out_y1, 2); }
+module cavity2d() { translate([in_x0, in_y0]) square([in_x1 - in_x0, in_y1 - in_y0]); }
+
+// Type-C の穴（角を丸めた長方形）。壁を貫通させる
+module usb_holes() {
+    for (y = usb_ports)
+        translate([out_x0 - 1, y - usb_clr, usb_top - usb_h - usb_clr])
+            rotate([90, 0, 90]) linear_extrude(usb_wall + clr + 2)
+                rrect(0, 0, usb_w + 2 * usb_clr, usb_h + 2 * usb_clr, 1.2);
+}
+
+// 下ケース
+module tray() {
+    difference() {
+        union() {
+            translate([0, 0, out_z0]) linear_extrude(z_split - out_z0) outer2d();
+            // 返し（Type-C 側の壁以外の 3 辺）
+            translate([0, 0, z_split]) linear_extrude(lip_h) difference() {
+                offset(delta = lip_t) cavity2d();
+                cavity2d();
+                translate([out_x0 - 1, out_y0 - 1]) square([-out_x0 + 1 + 0.5, out_y1 - out_y0 + 2]);
+            }
+        }
+        translate([0, 0, in_z0]) linear_extrude(in_z1 - in_z0 + 1) cavity2d();
+        usb_holes();
+    }
+    // 基板を下から支える柱（裏面のこの位置に部品がないこと）
+    for (x = [10, 45])
+        translate([x, pcb_w / 2, in_z0]) cylinder(d = 4, h = -in_z0);
+}
+
+// 蓋
+module lid() {
+    difference() {
+        translate([0, 0, z_split]) linear_extrude(out_z1 - z_split) outer2d();
+        translate([0, 0, z_split - 1]) linear_extrude(in_z1 - z_split + 1) cavity2d();
+        // 返しが入る溝
+        translate([0, 0, z_split - 1]) linear_extrude(lip_h + lap_c + 1) difference() {
+            offset(delta = lip_t + lap_c) cavity2d();
+            translate([out_x0 - 1, out_y0 - 1]) square([-out_x0 + 1 + 0.5 - lap_c, out_y1 - out_y0 + 2]);
+        }
+        usb_holes();
+        // LED の窓はなし（明るすぎてシールでふさぐのが定番のため）
+        // ボタンの穴（下のトンネルまで貫通）
+        for (b = [rst, boot]) translate([b[0], fy(b[1]), btn_top]) cylinder(d = btn_d, h = out_z1 - btn_top + 1);
+        // 刻印（USB 側を左にして読める向き）
+        if (label) {
+            for (p = [[usb_ports[0] + usb_w / 2, "COM"], [usb_ports[1] + usb_w / 2, "USB"]])
+                translate([2, p[0], out_z1 - label_depth])
+                    linear_extrude(label_depth + 1)
+                        text(p[1], size = label_size, halign = "left", valign = "center", font = label_font);
+        }
+        if (logo != "")
+            translate([logo_pos[0], logo_pos[1], out_z1 - label_depth])
+                linear_extrude(label_depth + 1)
+                    text(logo, size = logo_size, halign = "center", valign = "center", font = label_font);
+    }
+    // ボタンの穴のトンネル（天井からボタンの手前まで。つまようじを導く）
+    difference() {
+        for (b = [rst, boot]) translate([b[0], fy(b[1]), btn_top + btn_gap])
+            cylinder(d = btn_d + 2 * btn_wall, h = in_z1 - btn_top - btn_gap + 0.01);
+        for (b = [rst, boot]) translate([b[0], fy(b[1]), btn_top]) cylinder(d = btn_d, h = in_z1);
+    }
+    // 基板を上から押さえる当たり（モジュールの上と Type-C の上）
+    mod_x0 = L - mod_l;
+    translate([mod_x0 + 3, pcb_w / 2 - 6, pcb_t + mod_h]) cube([pcb_l - mod_x0 - 5, 12, in_z1 - pcb_t - mod_h + 0.01]);
+    for (y = usb_ports)
+        translate([0.5, y + 1, usb_top]) cube([4, usb_w - 2, head + 0.01]);
+}
+
+// 確認用の基板の外形
+module board() {
+    color("green") cube([pcb_l, pcb_w, pcb_t]);
+    color("silver") translate([L - mod_l, (pcb_w - ant_w) / 2, pcb_t]) cube([mod_l, ant_w, mod_h]);
+    color("yellow") for (y = [0, pcb_w - 2.54]) translate([0, y, -2.8]) cube([pcb_l, 2.54, 2.8]);
+    color("gray") for (y = usb_ports) translate([0, y, usb_top - usb_h]) cube([7.3, usb_w, usb_h]);
+    color("white") translate([led[0] - led_s / 2, fy(led[1]) - led_s / 2, pcb_t]) cube([led_s, led_s, 1.6]);
+}
+
+if (part == "tray") tray();
+else if (part == "lid") translate([0, 0, out_z1]) rotate([180, 0, 0]) lid();
+else if (part == "assembly") { tray(); board(); %lid(); }
+else {
+    // 2 つを印刷の向きで並べて、どちらも z=0 に置く（1 回で刷る用）
+    translate([0, 0, -out_z0]) tray();
+    translate([0, 2 * out_y0 - 5, out_z1]) rotate([180, 0, 0]) lid();
+}
