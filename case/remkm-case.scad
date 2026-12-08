@@ -1,5 +1,5 @@
 // remkm の ESP32-S3 ボード（N16R8・Type-C 2 口）用ケース
-// 下ケース（tray）と蓋（lid）の 2 部品。重ね合わせ（ラップ）ではめる。
+// 下ケース（tray）と蓋（lid）の 2 部品。重ね合わせ（ラップ）ではめ、返しの出っ張りが溝のくぼみに落ちて止まる。
 //
 // 座標: 基板の Type-C 側の端を x=0、x はアンテナへ向かって増える。
 //       y は基板の奥の辺（GND・TX・RX… の列）から手前（3V3・3V3・RST… の列）へ増える。
@@ -38,6 +38,7 @@ btn_top = pcb_t + 1.5; // ボタンの上面（基板の下面から）。測っ
 
 // ---- 設計値 ----
 clr = 0.3;            // 基板と内壁のすき間
+len_add = 1;          // 長い方向（アンテナ側）だけ足す余裕。0 では短くて入らなかった（2026-12-08）
 wall = 2.0;           // 側面の壁（蓋の溝の外に 1 mm 残す）
 usb_wall = 1.2;       // Type-C 側の壁（薄いほどプラグが奥まで入る）
 floor_t = 1.6;        // 底の厚み
@@ -46,8 +47,12 @@ head = 0.5;           // Type-C 上面と天井のすき間
 pin_clr = 0.5;        // ピンの先と底のすき間
 usb_clr = 0.4;        // Type-C の口の穴の余裕（片側）
 lip_t = 0.8;          // はめ合いの返し（下ケース側）の厚み
-lip_h = 2;            // 返しの高さ
+lip_h = 3.5;          // 返しの高さ。2 では締まりが悪かった（2026-12-08）。溝の奥は in_z1 より下に収める
 lap_c = 0.15;         // はめ合いのすき間（片側）。きつければ増やす
+snap = 0.3;           // 返しの外側（長い辺）の出っ張り。蓋の溝のくぼみに落ちてカチッと止まる。硬すぎれば減らす
+snap_h = 1.2;         // 出っ張りの高さ（三角の断面）
+snap_len = 30;        // 出っ張りの長さ（長い辺の中央）
+snap_top = 0.4;       // 返しの上端から出っ張りの上端まで（閉まる直前で乗り越える）
 btn_d = 3;            // ボタンを押す穴（つまようじ用）
 btn_wall = 1.2;       // ボタンの穴のトンネルの壁
 btn_gap = 0.5;        // トンネルの下端とボタンのすき間
@@ -63,7 +68,7 @@ $fn = 48;
 
 // ---- 導出値 ----
 L = pcb_l + ant_l;
-in_x0 = -clr;            in_x1 = L + clr;
+in_x0 = -clr;            in_x1 = L + clr + len_add;
 in_y0 = -clr;            in_y1 = pcb_w + clr;
 in_z0 = -(below + pin_clr);
 in_z1 = usb_top + head;
@@ -81,6 +86,15 @@ module rrect(x0, y0, x1, y1, r) {
 }
 module outer2d() { rrect(out_x0, out_y0, out_x1, out_y1, 2); }
 module cavity2d() { translate([in_x0, in_y0]) square([in_x1 - in_x0, in_y1 - in_y0]); }
+
+// 返しの長い辺の外側に付ける三角の出っ張り（face は面の y、dir は外向き ±1、p は出っ張り、h は高さ）
+module snap_ridges(face0, face1, p, h, len) {
+    z1 = z_split + lip_h - snap_top + (h - snap_h) / 2;   // 大きさが違っても中心の高さをそろえる
+    for (f = [[face0, -1], [face1, 1]])
+        translate([(in_x0 + in_x1 - len) / 2, f[0], z1 - h])
+            rotate([90, 0, 90]) linear_extrude(len)
+                polygon([[0, 0], [f[1] * p, h / 2], [0, h]]);
+}
 
 // Type-C の穴（角を丸めた長方形）。壁を貫通させる
 module usb_holes() {
@@ -101,6 +115,7 @@ module tray() {
                 cavity2d();
                 translate([out_x0 - 1, out_y0 - 1]) square([-out_x0 + 1 + 0.5, out_y1 - out_y0 + 2]);
             }
+            snap_ridges(in_y0 - lip_t, in_y1 + lip_t, snap, snap_h, snap_len);
         }
         translate([0, 0, in_z0]) linear_extrude(in_z1 - in_z0 + 1) cavity2d();
         usb_holes();
@@ -120,6 +135,8 @@ module lid() {
             offset(delta = lip_t + lap_c) cavity2d();
             translate([out_x0 - 1, out_y0 - 1]) square([-out_x0 + 1 + 0.5 - lap_c, out_y1 - out_y0 + 2]);
         }
+        // 出っ張りが落ちるくぼみ（少し大きめ）
+        snap_ridges(in_y0 - lip_t - lap_c, in_y1 + lip_t + lap_c, snap + 0.05, snap_h + 0.4, snap_len + 1);
         usb_holes();
         // LED の窓はなし（明るすぎてシールでふさぐのが定番のため）
         // ボタンの穴（下のトンネルまで貫通）
