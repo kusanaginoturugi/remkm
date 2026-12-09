@@ -10,6 +10,7 @@
 //   openscad -D 'part="tray"' -o tray.stl remkm-case.scad
 //   openscad -D 'part="lid"'  -o lid.stl  remkm-case.scad
 //   openscad -D 'part="both"' -o both.stl remkm-case.scad   # 2 つを 1 回で刷る
+// ./build.sh で 3 つの STL と both.stl の G-code（OrcaSlicer の CLI、設定は slicer/）をまとめて作る。
 // フォント: ロゴの Rubik Mono One は fonts/ に同梱（OFL。fonts/RubikMonoOne-OFL.txt）。COM / USB は Noto Sans CJK JP Black。
 // 印刷: tray は底を下、lid は天面を下（書き出した向きのまま）。サポートなし。PLA・0.4 mm ノズル想定。
 
