@@ -44,7 +44,7 @@ len_add = 1;          // 長い方向（アンテナ側）だけ足す余裕。0
 wall = 2.0;           // 側面の壁（蓋の溝の外に 1 mm 残す）
 usb_wall = 1.2;       // Type-C 側の壁（薄いほどプラグが奥まで入る）
 floor_t = 1.6;        // 底の厚み
-top_t = 1.6;          // 天面の厚み
+top_t = 2.4;          // 天面の厚み（1.6 では蓋が反った。ロゴを 1.0 mm 刻むと下が 0.6 mm しか残らない。2026-12-09）
 head = 0.5;           // Type-C 上面と天井のすき間
 pin_clr = 0.5;        // ピンの先と底のすき間
 usb_clr = 0.4;        // Type-C の口の穴の余裕（片側）
@@ -194,5 +194,5 @@ else if (part == "assembly") { tray(); board(); %lid(); }
 else {
     // 2 つを印刷の向きで並べて、どちらも z=0 に置く（1 回で刷る用）
     translate([0, 0, -out_z0]) tray();
-    translate([0, 2 * out_y0 - 5, out_z1]) rotate([180, 0, 0]) lid();
+    translate([0, 2 * out_y0 - 12, out_z1]) rotate([180, 0, 0]) lid();   // 間は 12 mm（5 mm のブリム同士がくっつかないように）
 }
