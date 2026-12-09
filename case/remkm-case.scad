@@ -21,7 +21,7 @@ pcb_w = 28.5;         // 基板の幅
 pcb_t = 1.6;          // 基板の厚み（標準値。測っていない）
 ant_l = 6;            // アンテナが基板からはみ出す長さ
 ant_w = 18;           // アンテナの幅（中央にあるとみなす）
-mod_h = 3.5;          // モジュールの基板上面からの高さ（3 では押さえが当たってモジュール側が浮いた。2026-12-08）
+mod_h = 3.5;          // モジュールの基板上面からの高さ（確認用の外形だけに使う。上からの押さえは 2026-12-09 になくした）
 mod_l = 25.5;         // モジュールの長さ（ESP32-S3-WROOM の公称値。アンテナ込み）
 
 usb_edge = 3.4;       // 基板の長い辺から Type-C の口の端まで（2 口対称とみなす）
@@ -33,8 +33,8 @@ below = 13 - usb_top; // 基板の下面からピンの先まで（全高 13 - 5
 
 led = [21, 12];       // フルカラー LED の中心（Type-C 側の端から, 手前の辺から）
 led_s = 5;            // LED の大きさ
-rst = [33, 19.3];     // RST ボタン（位置は 1 回目の印刷で合っていた）
-boot = [28.2, 19.3];  // BOOT ボタン
+rst = [33, 20.3];     // RST ボタン（3 回目の印刷を見て 1 mm 奥へ。2026-12-09）
+boot = [28.2, 19.8];  // BOOT ボタン（同じく 0.5 mm 奥へ）
 btn_top = pcb_t + 1.5; // ボタンの上面（基板の下面から）。測っていない。トンネルが当たるなら下げる
 
 // ---- 設計値 ----
@@ -61,6 +61,9 @@ label = true;         // Type-C 側の側面（各口の下）に COM / USB を�
 label_depth = 1.0;     // 天面の刻み（ロゴ）の深さ。天面を下にして刷るので 1 層目が潰れる。0.6 では埋まった（pole_cap）
 side_depth = 0.5;     // 側面の刻みの深さ（Type-C 側の壁は usb_wall = 1.2 しかない）
 side_size = 4;        // 側面の文字の大きさ（2 口の中心の間隔が約 12.7 mm なので、これ以上は隣とくっつく）
+top_label = true;     // 天面の Type-C 側の端（各口の上）にも COM / USB を刻む（使っている間は側面が見えないため。2026-12-09）
+top_size = 3;         // 天面の COM / USB の大きさ（側面より小さく）
+top_label_x = 4;      // 天面の COM / USB の中心の x（COM は幅約 8.8 で外の縁まで約 1 mm、ロゴの左端 約 10.4 まで約 2 mm）
 label_font = "Noto Sans CJK JP:style=Black";  // 側面の COM / USB。線が太いほど溝が残る
 logo = "remkm";       // 天面に刻む。"" で刻まない（Rubik Mono One は大文字だけなので REMKM になる）
 logo_size = 8;        // 幅は約 47 mm
@@ -152,6 +155,12 @@ module lid() {
         // LED の窓はなし（明るすぎてシールでふさぐのが定番のため）
         // ボタンの穴（下のトンネルまで貫通）
         for (b = [rst, boot]) translate([b[0], fy(b[1]), btn_top]) cylinder(d = btn_d, h = out_z1 - btn_top + 1);
+        // 天面の COM / USB（ロゴと同じ向き。各口の真上）
+        if (top_label)
+            for (p = [[usb_ports[0] + usb_w / 2, "COM"], [usb_ports[1] + usb_w / 2, "USB"]])
+                translate([top_label_x, p[0], out_z1 - label_depth])
+                    linear_extrude(label_depth + 1)
+                        text(p[1], size = top_size, halign = "center", valign = "center", font = label_font);
         // 刻印（USB 側を左にして読める向き）
         if (logo != "")
             translate([(out_x0 + out_x1) / 2, logo_y, out_z1 - label_depth])
@@ -164,9 +173,7 @@ module lid() {
             cylinder(d = btn_d + 2 * btn_wall, h = in_z1 - btn_top - btn_gap + 0.01);
         for (b = [rst, boot]) translate([b[0], fy(b[1]), btn_top]) cylinder(d = btn_d, h = in_z1);
     }
-    // 基板を上から押さえる当たり（モジュールの上と Type-C の上）
-    mod_x0 = L - mod_l;
-    translate([mod_x0 + 3, pcb_w / 2 - 6, pcb_t + mod_h]) cube([pcb_l - mod_x0 - 5, 12, in_z1 - pcb_t - mod_h + 0.01]);
+    // 基板を上から押さえる当たり（Type-C の上だけ。モジュールの上の当たりは蓋が閉まりにくくなるのでなくした。2026-12-09）
     for (y = usb_ports)
         translate([0.5, y + 1, usb_top]) cube([4, usb_w - 2, head + 0.01]);
 }
