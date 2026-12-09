@@ -194,7 +194,11 @@ if (part == "tray") tray();
 else if (part == "lid") translate([0, 0, out_z1]) rotate([180, 0, 0]) lid();
 else if (part == "assembly") { tray(); board(); %lid(); }
 else {
-    // 2 つを印刷の向きで並べて、どちらも z=0 に置く（1 回で刷る用）
-    translate([0, 0, -out_z0]) tray();
-    translate([0, 2 * out_y0 - 12, out_z1]) rotate([180, 0, 0]) lid();   // 間は 12 mm（5 mm のブリム同士がくっつかないように）
+    // 2 つを印刷の向きで並べて、どちらも z=0 に置く（1 回で刷る用）。
+    // 長辺を前後（Y）に向け、Type-C 側を手前、左に tray・右に lid（ベッドの場所で積層の具合が違うので、
+    // GUI でうまく刷れた並べ方に合わせた。2026-12-09）。スライサーが全体をベッドの中央に置く
+    rotate([0, 0, 90]) {
+        translate([0, 0, -out_z0]) tray();
+        translate([0, 2 * out_y0 - 12, out_z1]) rotate([180, 0, 0]) lid();   // 間は 12 mm（5 mm のブリム同士がくっつかないように）
+    }
 }
