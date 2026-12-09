@@ -66,6 +66,7 @@ side_size = 4;        // 側面の文字の大きさ（2 口の中心の間隔�
 top_label = true;     // 天面の Type-C 側の端（各口の上）にも C / U を刻む（使っている間は側面が見えないため。2026-12-09）
 top_size = side_size; // 天面の C / U の大きさ。3 mm の COM / USB は潰れて読めなかった（4 回目の印刷）
 top_depth = 1.4;      // 天面の C / U の深さ（天面 2.4 mm に 1.0 mm 残す）
+top_bold = 0.3;       // 天面の C / U を太らせる量（片側）。線が約 0.9 mm では 1 層目のつぶれで口がふさがった（5 回目の印刷）
 top_label_x = 3.5;    // 天面の C / U の中心の x（ロゴの左端は約 10.4）
 label_font = "Noto Sans CJK JP:style=Black";  // 側面の COM / USB。線が太いほど溝が残る
 logo = "remkm";       // 天面に刻む。"" で刻まない（Rubik Mono One は大文字だけなので REMKM になる）
@@ -113,6 +114,18 @@ module usb_holes() {
         translate([out_x0 - 1, y - usb_clr, usb_top - usb_h - usb_clr])
             rotate([90, 0, 90]) linear_extrude(usb_wall + clr + 2)
                 rrect(0, 0, usb_w + 2 * usb_clr, usb_h + 2 * usb_clr, 1.2);
+}
+
+// ロゴの 2D。R の中の島（穴）は埋める。小さい島は天面を下にして刷る 1 層目でベッドにつかず、溝をふさいだ（5 回目の印刷）。
+// R の上半分（y > 0）は柱と丸い腹でほぼ凸なので、その凸包を重ねると島だけが埋まる。logo_fill は R の範囲（文字の中心が原点）
+logo_fill = [-23, -13.3, 0, 5];   // x0, x1, y0, y1
+module logo_text() { text(logo, size = logo_size, halign = "center", valign = "center", font = logo_font); }
+module logo2d() {
+    logo_text();
+    hull() intersection() {
+        logo_text();
+        translate([logo_fill[0], logo_fill[2]]) square([logo_fill[1] - logo_fill[0], logo_fill[3] - logo_fill[2]]);
+    }
 }
 
 // 下ケース
@@ -163,12 +176,13 @@ module lid() {
             for (p = [[usb_ports[0] + usb_w / 2, "C"], [usb_ports[1] + usb_w / 2, "U"]])
                 translate([top_label_x, p[0], out_z1 - top_depth])
                     linear_extrude(top_depth + 1)
-                        text(p[1], size = top_size, halign = "center", valign = "center", font = label_font);
+                        offset(delta = top_bold)
+                            text(p[1], size = top_size, halign = "center", valign = "center", font = label_font);
         // 刻印（USB 側を左にして読める向き）
         if (logo != "")
             translate([(out_x0 + out_x1) / 2, logo_y, out_z1 - label_depth])
                 linear_extrude(label_depth + 1)
-                    text(logo, size = logo_size, halign = "center", valign = "center", font = logo_font);
+                    logo2d();
     }
     // ボタンの穴のトンネル（天井からボタンの手前まで。つまようじを導く）
     difference() {
