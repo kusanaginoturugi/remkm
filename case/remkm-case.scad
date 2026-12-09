@@ -34,8 +34,9 @@ below = 13 - usb_top; // 基板の下面からピンの先まで（全高 13 - 5
 
 led = [21, 12];       // フルカラー LED の中心（Type-C 側の端から, 手前の辺から）
 led_s = 5;            // LED の大きさ
-rst = [33, 20.3];     // RST ボタン（3 回目の印刷を見て 1 mm 奥へ。2026-12-09）
-boot = [28.2, 19.8];  // BOOT ボタン（同じく 0.5 mm 奥へ）
+rst = [34, 19.3];     // RST ボタン（3 回目の印刷を見て 1 mm 奥＝アンテナ側へ。2026-12-09。
+                      // 4 回目で短辺方向へずらしてしまい、2 つの穴が 0.5 mm ずれて並んだ）
+boot = [28.7, 19.3];  // BOOT ボタン（同じく 0.5 mm アンテナ側へ）
 btn_top = pcb_t + 1.5; // ボタンの上面（基板の下面から）。測っていない。トンネルが当たるなら下げる
 
 // ---- 設計値 ----
@@ -62,9 +63,10 @@ label = true;         // Type-C 側の側面（各口の下）に COM / USB を�
 label_depth = 1.0;     // 天面の刻み（ロゴ）の深さ。天面を下にして刷るので 1 層目が潰れる。0.6 では埋まった（pole_cap）
 side_depth = 0.5;     // 側面の刻みの深さ（Type-C 側の壁は usb_wall = 1.2 しかない）
 side_size = 4;        // 側面の文字の大きさ（2 口の中心の間隔が約 12.7 mm なので、これ以上は隣とくっつく）
-top_label = true;     // 天面の Type-C 側の端（各口の上）にも COM / USB を刻む（使っている間は側面が見えないため。2026-12-09）
-top_size = 3;         // 天面の COM / USB の大きさ（側面より小さく）
-top_label_x = 4;      // 天面の COM / USB の中心の x（COM は幅約 8.8 で外の縁まで約 1 mm、ロゴの左端 約 10.4 まで約 2 mm）
+top_label = true;     // 天面の Type-C 側の端（各口の上）にも C / U を刻む（使っている間は側面が見えないため。2026-12-09）
+top_size = side_size; // 天面の C / U の大きさ。3 mm の COM / USB は潰れて読めなかった（4 回目の印刷）
+top_depth = 1.4;      // 天面の C / U の深さ（天面 2.4 mm に 1.0 mm 残す）
+top_label_x = 3.5;    // 天面の C / U の中心の x（ロゴの左端は約 10.4）
 label_font = "Noto Sans CJK JP:style=Black";  // 側面の COM / USB。線が太いほど溝が残る
 logo = "remkm";       // 天面に刻む。"" で刻まない（Rubik Mono One は大文字だけなので REMKM になる）
 logo_size = 8;        // 幅は約 47 mm
@@ -156,11 +158,11 @@ module lid() {
         // LED の窓はなし（明るすぎてシールでふさぐのが定番のため）
         // ボタンの穴（下のトンネルまで貫通）
         for (b = [rst, boot]) translate([b[0], fy(b[1]), btn_top]) cylinder(d = btn_d, h = out_z1 - btn_top + 1);
-        // 天面の COM / USB（ロゴと同じ向き。各口の真上）
+        // 天面の C（COM）/ U（USB）（ロゴと同じ向き。各口の真上）
         if (top_label)
-            for (p = [[usb_ports[0] + usb_w / 2, "COM"], [usb_ports[1] + usb_w / 2, "USB"]])
-                translate([top_label_x, p[0], out_z1 - label_depth])
-                    linear_extrude(label_depth + 1)
+            for (p = [[usb_ports[0] + usb_w / 2, "C"], [usb_ports[1] + usb_w / 2, "U"]])
+                translate([top_label_x, p[0], out_z1 - top_depth])
+                    linear_extrude(top_depth + 1)
                         text(p[1], size = top_size, halign = "center", valign = "center", font = label_font);
         // 刻印（USB 側を左にして読める向き）
         if (logo != "")
