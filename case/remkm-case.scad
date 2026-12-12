@@ -42,7 +42,8 @@ btn_top = pcb_t + 1.5; // ボタンの上面（基板の下面から）。測っ
 // ---- 設計値 ----
 clr = 0.3;            // 基板と内壁のすき間
 len_add = 1;          // 長い方向（アンテナ側）だけ足す余裕。0 では短くて入らなかった（2026-12-08）
-wall = 3.0;           // 側面の壁（蓋の溝の外に約 2 mm、くぼみのところで約 1.7 mm 残す）。2.0 ではバリ取りで蓋の側面が割れた（2026-12-11）
+wall = 3.8;           // 側面の壁（蓋の溝の外に約 2 mm、くぼみのところで約 1.7 mm 残す）。2.0 ではバリ取りで蓋の側面が割れた（2026-12-11）。
+                      // 返しを 1.6 mm にした分だけ足した（2026-12-12）
 usb_wall = 1.2;       // Type-C 側の壁（薄いほどプラグが奥まで入る）
 floor_t = 1.6;        // 底の厚み
 top_t = 2.4;          // 天面の厚み（1.6 では蓋が反った。ロゴを 1.0 mm 刻むと下が 0.6 mm しか残らない。2026-12-09）
@@ -50,13 +51,16 @@ head = 0.5;           // Type-C 上面と天井のすき間
 usb_press = head - 0.2; // Type-C を上から押さえる当たりの高さ（天井から）。head ちょうどでは蓋が浮いた（6 回目の印刷。2026-12-11）
 pin_clr = 0.5;        // ピンの先と底のすき間
 usb_clr = 0.4;        // Type-C の口の穴の余裕（片側）
-lip_t = 0.8;          // はめ合いの返し（下ケース側）の厚み
+lip_t = 1.6;          // はめ合いの返し（下ケース側）の厚み。0.8 では折れた（2026-12-12）
 lip_h = 3.5;          // 返しの高さ。2 では締まりが悪かった（2026-12-08）。溝の奥は in_z1 より下に収める
 lap_c = 0.15;         // はめ合いのすき間（片側）。きつければ増やす
 snap = 0.3;           // 返しの外側（長い辺）の出っ張り。蓋の溝のくぼみに落ちてカチッと止まる。硬すぎれば減らす
 snap_h = 1.2;         // 出っ張りの高さ（三角の断面）
 snap_len = 30;        // 出っ張りの長さ（長い辺の中央）
 snap_top = 0.4;       // 返しの上端から出っ張りの上端まで（閉まる直前で乗り越える）
+plug_w = 12.4;        // Type-C プラグの根元（モールド）の幅の想定。USB 側の角の出っ張りはこの外だけに付ける
+corner_skin = 1.2;    // USB 側の角で、蓋の溝の外（USB 側の面）に残す厚み
+corner_skin_y = 1.0;  // USB 側の角で、回り込んだ溝の端の先（口の側）に残す厚み
 btn_d = 3;            // ボタンを押す穴（つまようじ用）
 btn_wall = 1.2;       // ボタンの穴のトンネルの壁
 btn_gap = 0.5;        // トンネルの下端とボタンのすき間
@@ -97,7 +101,24 @@ usb_ports = [usb_edge, pcb_w - usb_edge - usb_w];  // 2 口の y の始まり（
 module rrect(x0, y0, x1, y1, r) {
     translate([x0, y0]) offset(r = r) offset(delta = -r) square([x1 - x0, y1 - y0]);
 }
-module outer2d() { rrect(out_x0, out_y0, out_x1, out_y1, 2); }
+// USB 側の角の出っ張り。返しを角で曲げて USB 側へ回り込ませるために、プラグの根元に当たらない角だけ壁を外へ厚くする
+corner_y0 = usb_ports[0] + usb_w / 2 - plug_w / 2 - 0.3;   // 奥の角の出っ張りの終わり（y）
+corner_y1 = usb_ports[1] + usb_w / 2 + plug_w / 2 + 0.3;   // 手前の角の出っ張りの始まり（y）
+corner_x0 = in_x0 - lip_t - lap_c - corner_skin;           // 出っ張りの外の面（x）
+lip_y0 = corner_y0 - lap_c - corner_skin_y;                // USB 側へ回り込んだ返しの端（y）
+lip_y1 = corner_y1 + lap_c + corner_skin_y;
+module outer2d() {
+    rrect(out_x0, out_y0, out_x1, out_y1, 2);
+    rrect(corner_x0, out_y0, out_x0 + 3, corner_y0, 1);
+    rrect(corner_x0, corner_y1, out_x0 + 3, out_y1, 1);
+}
+// 返しの 2D（g は外へ広げる量。溝は lap_c だけ大きく、USB 側の切れ目は lap_c だけ狭い）
+module lip2d(g) {
+    difference() {
+        offset(delta = lip_t + g) cavity2d();
+        translate([out_x0 - 10, lip_y0 + g]) square([in_x0 - out_x0 + 10 + 0.01, lip_y1 - lip_y0 - 2 * g]);
+    }
+}
 module cavity2d() { translate([in_x0, in_y0]) square([in_x1 - in_x0, in_y1 - in_y0]); }
 
 // 返しの長い辺の外側に付ける三角の出っ張り（face は面の y、dir は外向き ±1、p は出っ張り、h は高さ）
@@ -134,11 +155,10 @@ module tray() {
     difference() {
         union() {
             translate([0, 0, out_z0]) linear_extrude(z_split - out_z0) outer2d();
-            // 返し（Type-C 側の壁以外の 3 辺）
+            // 返し（Type-C 側の壁以外の 3 辺。Type-C 側は角を曲がって両端の角の出っ張りの中まで回り込む）
             translate([0, 0, z_split]) linear_extrude(lip_h) difference() {
-                offset(delta = lip_t) cavity2d();
+                lip2d(0);
                 cavity2d();
-                translate([out_x0 - 1, out_y0 - 1]) square([-out_x0 + 1 + 0.5, out_y1 - out_y0 + 2]);
             }
             snap_ridges(in_y0 - lip_t, in_y1 + lip_t, snap, snap_h, snap_len);
         }
@@ -162,10 +182,7 @@ module lid() {
         translate([0, 0, z_split]) linear_extrude(out_z1 - z_split) outer2d();
         translate([0, 0, z_split - 1]) linear_extrude(in_z1 - z_split + 1) cavity2d();
         // 返しが入る溝
-        translate([0, 0, z_split - 1]) linear_extrude(lip_h + lap_c + 1) difference() {
-            offset(delta = lip_t + lap_c) cavity2d();
-            translate([out_x0 - 1, out_y0 - 1]) square([-out_x0 + 1 + 0.5 - lap_c, out_y1 - out_y0 + 2]);
-        }
+        translate([0, 0, z_split - 1]) linear_extrude(lip_h + lap_c + 1) lip2d(lap_c);
         // 出っ張りが落ちるくぼみ（少し大きめ）
         snap_ridges(in_y0 - lip_t - lap_c, in_y1 + lip_t + lap_c, snap + 0.05, snap_h + 0.4, snap_len + 1);
         usb_holes();
